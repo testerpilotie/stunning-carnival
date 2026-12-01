@@ -60,7 +60,16 @@ export const entryCostEur = (s: TournamentSession) => toEur(s, s.buyIn + s.fee);
 
 export const isItm = (s: TournamentSession) => s.prize > 0;
 
-/** 0 = won it, 1 = first out. Undefined when finish or field size is unknown. */
+/**
+ * Share of the field at or above your finish: 1st of 100 = 0,01 ("top 1 %"), last = 1.
+ * This is the figure shown to you as "Top X %". Undefined when finish or field size is unknown.
+ */
+export function topShare(s: TournamentSession): number | undefined {
+  if (!s.finish || !s.fieldSize) return undefined;
+  return Math.min(s.finish, s.fieldSize) / s.fieldSize;
+}
+
+/** Position for the finish histogram: 0 = won it, 1 = first out. Undefined when finish or field size is unknown. */
 export function finishPercentile(s: TournamentSession): number | undefined {
   if (!s.finish || !s.fieldSize || s.fieldSize < 2) return undefined;
   return (Math.min(s.finish, s.fieldSize) - 1) / (s.fieldSize - 1);

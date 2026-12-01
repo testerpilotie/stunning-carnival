@@ -26,8 +26,14 @@ const PAD = { top: 18, right: 4, bottom: 22, left: 48 };
 
 export function BarChart({ bars, height = 180, format, label, diverging, color = 'var(--series-1)', unit = '€', detail }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
+  // Tracked by key, not position: a tap leaves a bar "hovered" on touch screens, and a filter
+  // change can then remove or reorder bars. A key that is gone simply shows no tooltip.
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
   if (!bars.length) return <div className="empty">Not enough data yet</div>;
+  const setHover = (i: number | null) => setHoverKey(i === null ? null : bars[i].key);
+  const found = hoverKey === null ? -1 : bars.findIndex((b) => b.key === hoverKey);
+  const hover = found >= 0 ? found : null;
+  const hovered = hover !== null ? bars[hover] : undefined;
 
   // 15% headroom past the extremes so their value labels never hit the axis text.
   const lo = Math.min(0, ...bars.map((b) => b.v));
@@ -96,17 +102,17 @@ export function BarChart({ bars, height = 180, format, label, diverging, color =
           <line className="baseline" x1={PAD.left} x2={PAD.left + iw} y1={y(0)} y2={y(0)} />
         </svg>
       )}
-      {hover !== null && (
+      {hover !== null && hovered && (
         <div
           className="tooltip"
           style={{ top: 0, left: Math.min(Math.max(0, PAD.left + band * hover + band / 2 - 60), Math.max(0, width - 140)) }}
         >
-          <div>{bars[hover].title ?? bars[hover].label}</div>
+          <div>{hovered.title ?? hovered.label}</div>
           <div className="tv">
-            <span className="key" style={{ background: fill(bars[hover].v) }} />
-            {format(bars[hover].v)}
+            <span className="key" style={{ background: fill(hovered.v) }} />
+            {format(hovered.v)}
           </div>
-          {detail && <div>{detail(bars[hover])}</div>}
+          {detail && <div>{detail(hovered)}</div>}
         </div>
       )}
     </div>

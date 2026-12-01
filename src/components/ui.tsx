@@ -65,6 +65,7 @@ export function MoneyField({
 }) {
   const [text, setText] = useState(value === undefined ? '' : String(value).replace('.', ','));
   const last = useRef(value);
+  const negative = (parseAmount(text) ?? 0) < 0;
   useEffect(() => {
     if (value !== last.current) {
       last.current = value;
@@ -86,12 +87,14 @@ export function MoneyField({
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => {
           setText(e.target.value);
-          const n = parseAmount(e.target.value);
+          const parsed = parseAmount(e.target.value);
+          // Money amounts are never negative; a minus sign makes the field empty, not a loss.
+          const n = parsed !== undefined && parsed < 0 ? undefined : parsed;
           last.current = n;
           onChange(n);
         }}
       />
-      {hint && <span className="hint">{hint}</span>}
+      {negative ? <span className="hint neg">Enter the amount without a minus sign.</span> : hint && <span className="hint">{hint}</span>}
     </label>
   );
 }

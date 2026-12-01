@@ -3,6 +3,7 @@ import type { Kind } from './db/schema';
 import { requestPersistence } from './db/db';
 import { useData } from './lib/data';
 import { useRoute } from './lib/router';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { IconChart, IconCog, IconHome, IconList, IconWallet } from './components/Icons';
 import { Bankroll } from './screens/Bankroll';
 import { Done } from './screens/Done';
@@ -70,7 +71,9 @@ export function App() {
   return (
     <>
       <main className="app">
-        <Screen route={route} />
+        <ErrorBoundary key={route.join('/')}>
+          <Screen route={route} />
+        </ErrorBoundary>
       </main>
       <div className="tabs">
         <nav>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CashSession, Session, TournamentSession, Venue } from '../db/schema';
-import { hoursPlayed, sessionTime, stakeLabel } from '../lib/calc';
+import { hoursPlayed, sessionTime } from '../lib/calc';
 import { useData } from '../lib/data';
 import { date, hoursShort, money, monthLabel, moneyRound, number, percent, signed, signedPercent, tone, weekday } from '../lib/format';
 import {
@@ -14,6 +14,7 @@ import {
   groupBy,
   hourlyEstimate,
   monthly,
+  stakeKey,
   totals,
   tournamentStats,
   type Group,
@@ -63,7 +64,7 @@ function applyFilters(ss: Session[], f: Filters): Session[] {
       (f.kind === 'all' || s.kind === f.kind) &&
       (!f.venue || String(s.venueId ?? '') === f.venue) &&
       (!f.game || s.game === f.game) &&
-      (!f.stake || (s.kind === 'cash' && stakeLabel(s) === f.stake)) &&
+      (!f.stake || (s.kind === 'cash' && stakeKey(s) === f.stake)) &&
       (!f.band || (s.kind === 'tournament' && buyInBand(s) === f.band)) &&
       (!f.tag || s.tags.includes(f.tag)),
   );
@@ -97,7 +98,8 @@ export function Stats() {
     const cash = done.filter((s): s is CashSession => s.kind === 'cash');
     return {
       games: [...new Set(done.map((s) => s.game))].sort(),
-      stakes: [...new Set(cash.map(stakeLabel))],
+      // Same keys and order as the blind-size card, so 1/2 € and 1/2 USD stay separate.
+      stakes: byStake(cash).map((g) => g.key),
       tags: [...new Set(done.flatMap((s) => s.tags))].sort(),
       venues: venues.filter((v) => done.some((s) => s.venueId === v.id)),
     };
@@ -414,7 +416,7 @@ function Tournaments({ ts, venueById }: { ts: TournamentSession[]; venueById: Ma
       <div className="tiles" style={{ marginBottom: 12 }}>
         <Tile label="In the money" value={percent(st.itm)} note={`${st.cashes} cashes`} />
         <Tile label="Final tables" value={String(st.finalTables)} note={st.wins ? `${st.wins} ${st.wins === 1 ? 'win' : 'wins'}` : `top 9 finishes`} />
-        <Tile label="Avg finish" value={st.avgFinishPct !== undefined ? `Top ${percent(st.avgFinishPct)}` : '–'} note="lower is better; 50% = average" />
+        <Tile label="Avg finish" value={st.avgTopShare !== undefined ? `Top ${percent(st.avgTopShare)}` : '–'} note="lower is better; 50% = average" />
         <Tile label="Biggest cash" value={moneyRound(st.biggestCash)} />
         <Tile label="Avg buy-in" value={moneyRound(st.avgBuyIn)} note={`re-entry rate ${number(Math.round((st.entries / st.count) * 100) / 100)}×${st.rebuys ? ` · ${st.rebuys} rebuys` : ''}`} />
         <Tile label="Bounties won" value={moneyRound(st.bounties)} />

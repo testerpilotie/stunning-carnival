@@ -8,6 +8,8 @@ import {
   drawdown,
   finishHistogram,
   hourlyEstimate,
+  stakeKey,
+  tCritical95,
   monthly,
   totals,
   tournamentStats,
@@ -65,6 +67,25 @@ describe('hourlyEstimate', () => {
     expect(e.high).toBeGreaterThan(e.rate);
     expect(e.hours).toBeCloseTo(10);
   });
+  it('uses Student’s t for small samples', () => {
+    // Residual variance per hour = (160²/4 + 240²/4 + 80²/2) / 2 = 12000, so SE = √12000 / √10.
+    // Three sessions → 2 degrees of freedom → t = 4.303, not 1.96.
+    const ss = [
+      cash({ endedAt: T0 + 4 * H, cashOut: 400 }),
+      cash({ endedAt: T0 + 4 * H, cashOut: 0 }),
+      cash({ endedAt: T0 + 2 * H, cashOut: 300 }),
+    ];
+    const e = hourlyEstimate(ss)!;
+    expect(e.high - e.rate).toBeCloseTo(4.303 * Math.sqrt(12000) / Math.sqrt(10), 1);
+  });
+  it('t critical values', () => {
+    expect(tCritical95(1)).toBeCloseTo(12.706);
+    expect(tCritical95(10)).toBeCloseTo(2.228);
+    expect(tCritical95(30)).toBeCloseTo(2.042);
+    expect(tCritical95(60)).toBeCloseTo(2.0, 2);
+    expect(tCritical95(120)).toBeCloseTo(1.98, 2);
+    expect(tCritical95(10_000)).toBeCloseTo(1.96, 2);
+  });
   it('needs two sessions', () => {
     expect(hourlyEstimate([cash()])).toBeUndefined();
   });
@@ -92,6 +113,8 @@ describe('tournamentStats', () => {
     expect(s.bounties).toBe(100);
     expect(s.biggestCash).toBe(1000);
     expect(s.entries).toBe(5);
+    // Top 80 %, 40 % and 5 % of the field; the fourth has no finish recorded.
+    expect(s.avgTopShare).toBeCloseTo((0.8 + 0.4 + 0.05) / 3);
   });
   it('bands and histogram', () => {
     expect(buyInBand(ts[0])).toBe('< 150 €');
@@ -153,6 +176,10 @@ describe('byStake', () => {
     cash({ currency: 'USD', fxToEur: 0.9, cashOut: 300 }), // 1/2 USD +100 USD = +90 €
   ];
   const g = byStake(ss);
+  it('the stakes filter uses the same keys as the card', () => {
+    expect(new Set(ss.map(stakeKey))).toEqual(new Set(g.map((x) => x.key)));
+    expect(ss.filter((s) => stakeKey(s) === '1/2')).toHaveLength(2);
+  });
   it('orders by blind size and keeps currencies apart', () => {
     expect(g.map((x) => x.key)).toEqual(['1/2', '1/2 USD', '2/5']);
   });

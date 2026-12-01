@@ -49,8 +49,13 @@ Then `sudo certbot --nginx -d poker.example.com`.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests for the money / stats maths
+npm test           # unit tests: money / stats maths, live actions, backup and restore
 npm run build      # typecheck + production build into dist/
+
+# Browser walk-through of the built app (phone-sized Chromium): live cash and tournament,
+# stats and filters, backup / restore, crash recovery, offline.
+npx vite preview --port 4173 &
+CHROMIUM_PATH=/path/to/chromium npm run e2e -- http://localhost:4173/ ./e2e-shots
 ```
 
 Stack: Vite, React, TypeScript, Dexie (IndexedDB), vite-plugin-pwa. Charts are hand-rolled SVG. The code is organised as follows:

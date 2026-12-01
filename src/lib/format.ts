@@ -19,9 +19,9 @@ export function money(v: number | undefined, currency = 'EUR'): string {
 export const moneyRound = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '–' : eur0.format(Math.round(v)));
 
 /** +1 234 € / −567 €: sign always shown so colour never carries the meaning alone. */
-export function signed(v: number | undefined, round = false): string {
+export function signed(v: number | undefined, round = false, currency = 'EUR'): string {
   if (v === undefined || !Number.isFinite(v)) return '–';
-  const body = round ? eur0.format(Math.abs(Math.round(v))) : money(Math.abs(v));
+  const body = round ? money(Math.abs(Math.round(v)), currency) : money(Math.abs(v), currency);
   if (Math.abs(v) < 0.005) return body;
   return (v > 0 ? '+' : '−') + body;
 }

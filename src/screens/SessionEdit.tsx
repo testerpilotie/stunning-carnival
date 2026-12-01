@@ -39,7 +39,7 @@ const breakMinutes = (s: Session) => Math.round(sum(s.breaks.map((b) => ((b.to ?
 
 /** Full edit form; also used to add a past session (id undefined). */
 export function SessionEdit({ id, kind }: { id?: number; kind?: Kind }) {
-  const { venues } = useData();
+  const { venues, settings } = useData();
   const [s, setS] = useState<Session>();
   const [breakMin, setBreakMin] = useState<number | undefined>(0);
   const [tagText, setTagText] = useState('');
@@ -113,7 +113,7 @@ export function SessionEdit({ id, kind }: { id?: number; kind?: Kind }) {
           <span>Game</span>
           <input value={s.game} onChange={(e) => set({ game: e.target.value })} list="games" />
           <datalist id="games">
-            {['NLH', 'PLO', 'PLO5', 'Mixed'].map((g) => (
+            {settings.games.map((g) => (
               <option key={g} value={g} />
             ))}
           </datalist>

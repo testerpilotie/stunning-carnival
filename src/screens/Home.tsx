@@ -14,7 +14,6 @@ const DAY = 86_400_000;
 
 export function Home() {
   const { sessions, transactions, settings, venueById, loaded } = useData();
-  const now = useNow(1000);
   const [lastCash, setLastCash] = useState<CashSession>();
   const [lastMtt, setLastMtt] = useState<TournamentSession>();
   const [addPast, setAddPast] = useState(false);
@@ -38,7 +37,7 @@ export function Home() {
       {backupDue(settings, done.length, 14) && <BackupBanner settings={settings} />}
 
       {live.map((s) => (
-        <LiveCard key={s.id} s={s} now={now} venue={subline(s, venueById)} />
+        <LiveCard key={s.id} s={s} venue={subline(s, venueById)} />
       ))}
 
       <div className="grid2" style={{ marginBottom: 12 }}>
@@ -103,7 +102,9 @@ export function Home() {
   );
 }
 
-function LiveCard({ s, now, venue }: { s: Session; now: number; venue: string }) {
+/** Ticks every second on its own, so the charts and lists above and below don't re-render with it. */
+function LiveCard({ s, venue }: { s: Session; venue: string }) {
+  const now = useNow(1000);
   const amount = s.kind === 'cash' ? `In ${money(cashBuyInTotal(s), s.currency)}` : `${s.entries}× entry`;
   return (
     <a className="live-card" href={`#/live/${s.id}`}>

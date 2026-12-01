@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { finishPercentile, hoursPlayed, investedEur, resultEur, resultLocal, stakeLabel, tournamentCost } from '../src/lib/calc';
-import { parseAmount } from '../src/lib/format';
+import { finishPercentile, hoursPlayed, investedEur, resultEur, resultLocal, stakeLabel, topShare, tournamentCost } from '../src/lib/calc';
+import { parseAmount, signed } from '../src/lib/format';
+
+describe('topShare (the "Top X %" shown to you)', () => {
+  it('winner of 100 is top 1 %, last is top 100 %', () => {
+    expect(topShare(mtt({ finish: 1, fieldSize: 100 }))).toBe(0.01);
+    expect(topShare(mtt({ finish: 100, fieldSize: 100 }))).toBe(1);
+    expect(topShare(mtt({ finish: 6, fieldSize: 120 }))).toBe(0.05);
+    expect(topShare(mtt({ fieldSize: 100 }))).toBeUndefined();
+  });
+});
+
+describe('signed', () => {
+  it('shows the table currency, not always €', () => {
+    expect(signed(120, false, 'USD')).toMatch(/^\+120\s?\$$/);
+    expect(signed(-80, false, 'SEK')).toMatch(/^−80\s?SEK$/);
+    expect(signed(120)).toMatch(/^\+120\s?€$/);
+    expect(signed(-1234.4, true)).toMatch(/^−1\s?234\s?€$/);
+  });
+});
 import { H, T0, cash, mtt } from './fixtures';
 
 describe('hoursPlayed', () => {

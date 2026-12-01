@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { expensesEur, hoursPlayed, investedEur, resultEur, resultLocal } from '../lib/calc';
+import { expensesEur, hoursPlayed, investedEur, resultEur, resultLocal, topShare } from '../lib/calc';
 import { headline, subline, useData } from '../lib/data';
 import { duration, money, percent, signed, signedPercent, tone } from '../lib/format';
 import { go } from '../lib/router';
@@ -38,7 +38,7 @@ export function Done({ id }: { id: number }) {
           <Tile label="ROI" value={signedPercent(r / investedEur(s))} toneClass={tone(r)} />
         )}
         {s.kind === 'tournament' && s.finish && (
-          <Tile label="Finish" value={`${s.finish}${s.fieldSize ? ` / ${s.fieldSize}` : ''}`} note={s.fieldSize ? `Top ${percent(s.finish / s.fieldSize)} of the field` : undefined} />
+          <Tile label="Finish" value={`${s.finish}${s.fieldSize ? ` / ${s.fieldSize}` : ''}`} note={topShare(s) !== undefined ? `Top ${percent(topShare(s))} of the field` : undefined} />
         )}
         {s.kind === 'tournament' && <Tile label="Invested" value={money(investedEur(s))} note={[`${s.entries} ${s.entries === 1 ? 'entry' : 'entries'}`, s.rebuys?.length ? `${s.rebuys.length} ${s.rebuys.length === 1 ? 'rebuy' : 'rebuys'}` : '', s.addOns.length ? `${s.addOns.length} add-on${s.addOns.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')} />}
       </div>

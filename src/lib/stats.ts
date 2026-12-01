@@ -11,6 +11,7 @@ import {
   stakeLabel,
   sum,
   toEur,
+  topShare,
 } from './calc';
 
 export interface Totals {
@@ -103,10 +104,24 @@ export interface HourlyEstimate {
   hours: number;
 }
 
+/** Two-sided 95% Student's t critical values for 1–30 degrees of freedom. */
+const T975 = [
+  12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131,
+  2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042,
+];
+
+/** 95% t critical value; past 30 df it closes on 1.96 linearly in 1/df (within 0.001 of the table at 40, 60, 120). */
+export function tCritical95(df: number): number {
+  if (df < 1) return Infinity;
+  if (df <= 30) return T975[Math.floor(df) - 1];
+  return 1.96 + (0.082 * 30) / df;
+}
+
 /**
  * Treats each session's result as Normal(rate·h, σ²·h): variance grows with time played.
  * rate is the pooled Σresult/Σhours, σ² is estimated from the per-session residuals,
- * and the standard error of the rate is σ/√Σh.
+ * and the standard error of the rate is σ/√Σh. σ is estimated with n − 1 degrees of
+ * freedom, so the interval uses Student's t rather than 1.96, which matters below ~30 sessions.
  */
 export function hourlyEstimate(sessions: Session[]): HourlyEstimate | undefined {
   const rows = sessions.map((s) => ({ r: resultEur(s), h: hoursPlayed(s) })).filter((x) => x.h > 0.05);
@@ -115,8 +130,8 @@ export function hourlyEstimate(sessions: Session[]): HourlyEstimate | undefined 
   const rate = sum(rows.map((x) => x.r)) / H;
   const variance = sum(rows.map((x) => (x.r - rate * x.h) ** 2 / x.h)) / (rows.length - 1);
   const sdPerHour = Math.sqrt(variance);
-  const se = sdPerHour / Math.sqrt(H);
-  return { rate, sdPerHour, low: rate - 1.96 * se, high: rate + 1.96 * se, hours: H };
+  const margin = tCritical95(rows.length - 1) * (sdPerHour / Math.sqrt(H));
+  return { rate, sdPerHour, low: rate - margin, high: rate + margin, hours: H };
 }
 
 /** Big blinds per hour, each session measured in its own big blind. */
@@ -138,7 +153,8 @@ export interface TournamentStats {
   cashes: number;
   finalTables: number;
   wins: number;
-  avgFinishPct: number | undefined;
+  /** Average share of the field at or above your finish (see topShare): shown as "Top X %". */
+  avgTopShare: number | undefined;
   biggestCash: number | undefined;
   bounties: number;
   avgBuyIn: number | undefined;
@@ -150,7 +166,7 @@ export function tournamentStats(ts: TournamentSession[]): TournamentStats {
   const invested = sum(ts.map(investedEur));
   const result = sum(ts.map(resultEur));
   const cashes = ts.filter(isItm);
-  const pcts = ts.map(finishPercentile).filter((x): x is number => x !== undefined);
+  const tops = ts.map(topShare).filter((x): x is number => x !== undefined);
   return {
     count: ts.length,
     entries: sum(ts.map((t) => t.entries)),
@@ -162,7 +178,7 @@ export function tournamentStats(ts: TournamentSession[]): TournamentStats {
     cashes: cashes.length,
     finalTables: ts.filter((t) => t.finish !== undefined && t.finish > 0 && t.finish <= FINAL_TABLE_SIZE).length,
     wins: ts.filter((t) => t.finish === 1).length,
-    avgFinishPct: pcts.length ? sum(pcts) / pcts.length : undefined,
+    avgTopShare: tops.length ? sum(tops) / tops.length : undefined,
     biggestCash: cashes.length ? Math.max(...cashes.map((t) => toEur(t, t.prize))) : undefined,
     bounties: sum(ts.map((t) => toEur(t, t.bountiesWon))),
     avgBuyIn: ts.length ? sum(ts.map(entryCostEur)) / ts.length : undefined,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import type { CashSession, Session, TournamentSession } from '../db/schema';
@@ -13,6 +13,7 @@ import {
   endTournament,
   toggleBreak,
   undoAddOn,
+  undoBounty,
   undoBuyIn,
   undoReEntry,
   undoRebuy,
@@ -55,7 +56,6 @@ function useUndo() {
 export function Live({ id }: { id: number }) {
   const s = useLiveQuery(() => db.sessions.get(id), [id]);
   const { venueById } = useData();
-  const now = useNow(1000);
   const [dialog, setDialog] = useState<Dialog>(null);
   const undo = useUndo();
 
@@ -74,7 +74,7 @@ export function Live({ id }: { id: number }) {
       <Top title="Live" backTo="/" right={<a className="btn ghost" style={{ minHeight: 40, padding: 0 }} href={`#/session/${id}`}>Edit</a>} />
       <div className="live-head">
         <div className={`live-pill${paused ? ' paused' : ''}`}>{paused ? 'ON BREAK' : 'LIVE'}</div>
-        <div className="clock">{clock(hoursPlayed(s, now))}</div>
+        <LiveClock s={s} />
         <div className="what">
           {headline(s)}
           {venue ? ` · ${venue}` : ''} · since {time(s.startedAt)}
@@ -157,13 +157,30 @@ export function Live({ id }: { id: number }) {
         />
       )}
       {dialog === 'bounty' && s.kind === 'tournament' && (
-        <AmountSheet title="Bounty won" label="Bounty amount" currency={s.currency} confirm="Add" onClose={close} onSubmit={(v) => { addBounty(id, v); close(); }} />
+        <AmountSheet
+          title="Bounty won"
+          label="Bounty amount"
+          currency={s.currency}
+          confirm="Add"
+          onClose={close}
+          onSubmit={(v) => {
+            addBounty(id, v);
+            undo.show(`Bounty ${money(v, s.currency)} added`, () => undoBounty(id, v));
+            close();
+          }}
+        />
       )}
       {(dialog === 'bust' || dialog === 'cashed') && s.kind === 'tournament' && (
         <FinishSheet s={s} cashed={dialog === 'cashed'} onClose={close} />
       )}
     </>
   );
+}
+
+/** Only the clock re-renders every second; the rest of the screen stays still. */
+function LiveClock({ s }: { s: Session }) {
+  const now = useNow(1000);
+  return <div className="clock">{clock(hoursPlayed(s, now))}</div>;
 }
 
 function CashPanel({ s, lastStack, setDialog, onRebuy }: { s: CashSession; lastStack?: number; setDialog: (d: Dialog) => void; onRebuy: () => void }) {
@@ -183,7 +200,7 @@ function CashPanel({ s, lastStack, setDialog, onRebuy }: { s: CashSession; lastS
         <div>
           <div className="label">Up / down</div>
           <div className={`value ${tone(lastStack !== undefined ? lastStack - inFor : undefined)}`}>
-            {lastStack !== undefined ? signed(lastStack - inFor) : '–'}
+            {lastStack !== undefined ? signed(lastStack - inFor, false, s.currency) : '–'}
           </div>
         </div>
       </div>
@@ -328,8 +345,34 @@ function FinishSheet({ s, cashed, onClose }: { s: TournamentSession; cashed: boo
   );
 }
 
+/**
+ * Saves half a second after typing stops, and immediately when the field loses focus,
+ * the app goes to the background, or the screen closes, so a note survives the app being swiped away.
+ */
 function NotesCard({ s }: { s: Session }) {
   const [text, setText] = useState(s.notes);
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const id = s.id!;
+
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    if (pending.current === null) return;
+    db.sessions.update(id, { notes: pending.current });
+    pending.current = null;
+  }, [id]);
+
+  useEffect(() => {
+    const onHidden = () => document.visibilityState === 'hidden' && flush();
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [flush]);
+
   return (
     <div className="card">
       <label className="field" style={{ marginBottom: 0 }}>
@@ -337,8 +380,13 @@ function NotesCard({ s }: { s: Session }) {
         <textarea
           value={text}
           placeholder="Table dynamics, players, hands to review…"
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => text !== s.notes && db.sessions.update(s.id!, { notes: text })}
+          onChange={(e) => {
+            setText(e.target.value);
+            pending.current = e.target.value;
+            clearTimeout(timer.current);
+            timer.current = setTimeout(flush, 500);
+          }}
+          onBlur={flush}
         />
       </label>
     </div>

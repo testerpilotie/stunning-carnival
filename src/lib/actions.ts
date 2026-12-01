@@ -89,6 +89,11 @@ export const addBounty = (id: number, amount: number) =>
     if (s.kind === 'tournament') s.bountiesWon += amount;
   });
 
+export const undoBounty = (id: number, amount: number) =>
+  mutate(id, (s) => {
+    if (s.kind === 'tournament') s.bountiesWon = Math.max(0, s.bountiesWon - amount);
+  });
+
 export const endCash = (id: number, cashOut: number, expenses?: number) =>
   mutate(id, (s) => {
     if (s.kind !== 'cash') return;
